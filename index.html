@@ -449,6 +449,77 @@
     .status-file { color: #c3b8ff; background: rgba(169, 154, 255, 0.1); border-color: rgba(169, 154, 255, 0.3); }
     .status-pending { color: var(--warn); background: rgba(231, 189, 115, 0.1); border-color: rgba(231, 189, 115, 0.3); }
 
+    /* Character navigation */
+    .character-navbox {
+      margin-top: 24px;
+      overflow: hidden;
+      border: 1px solid color-mix(in srgb, var(--accent-raw, var(--accent)) 42%, var(--border));
+      border-radius: 12px;
+      background: var(--surface);
+    }
+    .character-navbox-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      padding: 10px 14px;
+      background: color-mix(in srgb, var(--accent-raw, var(--accent)) 18%, var(--surface));
+    }
+    .character-navbox-title { margin: 0; font-size: 15px; font-weight: 800; }
+    .character-navbox-toggle {
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 9px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+    }
+    .character-navbox-toggle:hover { border-color: var(--accent-raw, var(--accent)); color: #fff; }
+    .character-navbox-table { width: 100%; border-collapse: collapse; }
+    .character-navbox-row { display: grid; grid-template-columns: minmax(140px, 22%) minmax(0, 1fr); }
+    .character-navbox-row + .character-navbox-row { border-top: 1px solid var(--border); }
+    .character-navbox-group,
+    .character-navbox-links { padding: 10px 12px; }
+    .character-navbox-group {
+      background: color-mix(in srgb, var(--accent-raw, var(--accent)) 9%, var(--surface));
+      color: var(--text);
+      font-size: 13px;
+      text-align: left;
+      vertical-align: top;
+    }
+    .character-navbox-links { display: flex; flex-wrap: wrap; align-items: flex-start; gap: 6px; }
+    .character-navbox-chip {
+      display: inline-flex;
+      align-items: center;
+      border: 1px solid var(--border);
+      border-radius: 6px;
+      padding: 4px 8px;
+      background: var(--surface-2);
+      color: var(--text);
+      font-size: 12px;
+      line-height: 1.4;
+      text-decoration: none;
+    }
+    .character-navbox-chip:hover {
+      border-color: var(--accent-raw, var(--accent));
+      color: #fff;
+      text-decoration: none;
+    }
+    .character-navbox-chip[aria-current="page"] {
+      border-color: var(--accent-raw, var(--accent));
+      color: var(--accent);
+      font-weight: 800;
+      box-shadow: inset 0 0 0 1px var(--accent-raw, var(--accent));
+    }
+    .character-navbox.collapsed .character-navbox-body { display: none; }
+    @media (max-width: 600px) {
+      .character-navbox-row { grid-template-columns: minmax(0, 1fr); }
+      .character-navbox-group { padding-bottom: 3px; }
+      .character-navbox-links { padding-top: 6px; }
+    }
+
     /* Tabs */
     .tabs-bar {
       display: flex;
@@ -6556,6 +6627,43 @@ zoomFullBtn.title = isEn() ? "Fullscreen" : "Toàn màn hình"
         kamyako: "#FFF8A6"
       };
 
+      const CHARACTER_GROUPS = [
+        { key: "all", vi: "Tất cả", en: "All" },
+        { key: "v2", vi: "Veritas II", en: "Veritas II", ids: ["juro", "alexa", "juliette", "emilie", "yumi"] },
+        { key: "v1", vi: "Veritas I", en: "Veritas I", ids: ["hisashi", "kansoru", "yui", "sayuri", "midori"] },
+        { key: "demon", vi: "Bảy Ách Ma", en: "Seven Archdemons", ids: ["rei", "nieko", "fuling", "surana", "lucasa", "elisha", "veliona", "joel"] },
+        { key: "other", vi: "Nhân vật khác", en: "Other Characters", ids: ["miyan", "mira", "yunfui", "kama", "jane", "natsumi", "seraphake", "kamyako", "leo", "hamura", "hawashi", "suri", "julian", "alexander", "yuki", "yz"] },
+        { key: "arc12", vi: "Khách mời · Arc XII", en: "Guests · Arc XII", ids: ["ichika", "mizuki", "tsukasa"] }
+      ];
+
+      function buildCharacterNavbox(currentId) {
+        const en = localStorage.getItem("tsm_lang") === "en";
+        const rows = CHARACTER_GROUPS.filter(group => group.ids && group.ids.length)
+          .map(group => {
+            const members = group.ids.filter(id => PAGES[id] && CHARACTER_IDS.has(id));
+            if (!members.length) return "";
+            return `<tr class="character-navbox-row">
+              <th scope="row" class="character-navbox-group">${escapeHTML(en ? group.en : group.vi)}</th>
+              <td class="character-navbox-links">${members.map(id => {
+                const current = id === currentId;
+                const currentLabel = en ? "currently viewing" : "đang xem";
+                return `<a class="character-navbox-chip" href="#${escapeHTML(id)}" data-nav="${escapeHTML(id)}"${current ? ' aria-current="page" aria-label="' + escapeHTML(PAGES[id].title) + " (" + currentLabel + ')"' : ""}>${current ? "<b>" + escapeHTML(PAGES[id].title) + "</b>" : escapeHTML(PAGES[id].title)}</a>`;
+              }).join("")}</td>
+            </tr>`;
+          }).filter(Boolean).join("");
+        const title = en ? "Characters" : "Nhân vật";
+        const collapse = en ? "Collapse" : "Thu gọn";
+        return `<nav class="character-navbox" id="characterNavbox" aria-label="${escapeHTML(title)}">
+          <div class="character-navbox-header">
+            <h2 class="character-navbox-title">${escapeHTML(title)}</h2>
+            <button type="button" class="character-navbox-toggle" id="characterNavboxToggle" aria-expanded="true">${escapeHTML(collapse)}</button>
+          </div>
+          <div class="character-navbox-body" id="characterNavboxBody">
+            <table class="character-navbox-table"><tbody>${rows}</tbody></table>
+          </div>
+        </nav>`;
+      }
+
       function renderCharactersTool() {
         const body = document.getElementById("tabBody");
         if (!body) return;
@@ -6567,21 +6675,13 @@ zoomFullBtn.title = isEn() ? "Fullscreen" : "Toàn màn hình"
         } catch (error) {
           console.warn("Unable to load character face zoom preference:", error);
         }
-        const GROUPS = [
-          { key: "all", vi: "Tất cả", en: "All" },
-          { key: "v2", vi: "Veritas II", en: "Veritas II", ids: ["juro", "alexa", "juliette", "emilie", "yumi"] },
-          { key: "v1", vi: "Veritas I", en: "Veritas I", ids: ["hisashi", "kansoru", "yui", "sayuri", "midori"] },
-          { key: "demon", vi: "Bảy Ách Ma", en: "Seven Archdemons", ids: ["rei", "nieko", "fuling", "surana", "lucasa", "elisha", "veliona", "joel"] },
-          { key: "other", vi: "Nhân vật khác", en: "Other Characters", ids: ["miyan", "mira", "yunfui", "kama", "jane", "natsumi", "seraphake", "kamyako", "leo", "hamura", "hawashi", "suri", "julian", "alexander", "yuki", "yz"] },
-          { key: "arc12", vi: "Khách mời · Arc XII", en: "Guests · Arc XII", ids: ["ichika", "mizuki", "tsukasa"] }
-        ];
         let activeGroup = "all";
         let query = "";
         let filterTimer = 0;
         let cardEntries = [];
 
-        const getGroupOf = id => GROUPS.find(g => g.ids && g.ids.includes(id)) || { key: "other", vi: "Nhân vật khác", en: "Other Characters" };
-        const allIds = GROUPS.filter(g => g.ids)
+        const getGroupOf = id => CHARACTER_GROUPS.find(g => g.ids && g.ids.includes(id)) || { key: "other", vi: "Nhân vật khác", en: "Other Characters" };
+        const allIds = CHARACTER_GROUPS.filter(g => g.ids)
           .flatMap(g => g.ids.filter(id => PAGES[id]).sort((a, b) =>
             PAGES[a].title.localeCompare(PAGES[b].title, "en", { sensitivity: "base" }) || a.localeCompare(b)
           ));
@@ -6756,6 +6856,7 @@ zoomFullBtn.title = isEn() ? "Fullscreen" : "Toàn màn hình"
             ` : ""}
           </header>
           <div id="tabBody">${page.isTool ? "" : renderTabContent(page, "overview", id)}</div>
+          ${isChar ? buildCharacterNavbox(id) : ""}
           ${page.isTool ? "" : buildCommentsSection(id)}
         `;
 
@@ -6794,6 +6895,19 @@ zoomFullBtn.title = isEn() ? "Fullscreen" : "Toàn màn hình"
             bindNavLinks(document.getElementById("tabBody"));
           };
         });
+
+        const characterNavbox = document.getElementById("characterNavbox");
+        const characterNavboxToggle = document.getElementById("characterNavboxToggle");
+        if (characterNavbox && characterNavboxToggle) {
+          characterNavboxToggle.onclick = () => {
+            const collapsed = characterNavbox.classList.toggle("collapsed");
+            const en = localStorage.getItem("tsm_lang") === "en";
+            characterNavboxToggle.setAttribute("aria-expanded", String(!collapsed));
+            characterNavboxToggle.textContent = collapsed
+              ? (en ? "Expand" : "Mở rộng")
+              : (en ? "Collapse" : "Thu gọn");
+          };
+        }
 
         const form = document.getElementById("commentForm");
         if (form) {
